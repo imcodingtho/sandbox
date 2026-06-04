@@ -1,0 +1,36 @@
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#87CEEB}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:100;font-family:'Courier New',monospace;gap:10px;text-align:center}
+#overlay h2{font-size:18px;margin-bottom:20px;text-shadow:2px 2px 0 #000;color:#aaa}
+.menu-page{display:flex;flex-direction:column;align-items:center;width:100%;max-width:400px;gap:10px}
+.mc-btn{width:100%;padding:10px;background:#555;border:2px solid #000;color:#e0e0e0;font-family:inherit;font-size:16px;cursor:pointer;text-shadow:2px 2px 0 #000;position:relative;box-shadow:inset -2px -2px 0 #333, inset 2px 2px 0 #777}
+.mc-btn:hover{background:#6c6ce3;border-color:#fff;color:#fff}
+.mc-btn.half{width:calc(50% - 5px)}
+.mc-input{padding:10px;background:#000;border:2px solid #555;color:#fff;font-family:inherit;font-size:16px;box-shadow:inset 2px 2px 0 #222, inset -2px -2px 0 #333;outline:none}
+.mc-input:focus{border-color:#fff}
+.btn-row{display:flex;width:100%;gap:10px;justify-content:center}
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-bottom:20px}
+.controls-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:600px;margin-bottom:20px}
+.control-item{display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.3);padding:2px 10px;border:1px solid #444;font-size:14px}
+.control-key-btn{width: 150px !important; padding: 5px !important; font-size: 14px !important; margin: 0 !important;}
+.control-key-btn.active{background:#6c6ce3 !important; color:#fff !important; animation: pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+#crosshair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);display:none;pointer-events:none;z-index:50;width:22px;height:22px}
+#crosshair::before{content:'';position:absolute;background:rgba(255,255,255,.9);width:2px;height:100%;left:50%;transform:translateX(-50%)}
+#crosshair::after{content:'';position:absolute;background:rgba(255,255,255,.9);height:2px;width:100%;top:50%;transform:translateY(-50%)}
+#hotbar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:none;gap:3px;z-index:50;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.15);border-radius:6px;padding:4px}
+.slot{width:50px;height:50px;border:2px solid rgba(255,255,255,.2);border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;user-select:none}
+.slot.active{border-color:#fff;background:rgba(255,255,255,.18)}
+.slot .e{font-size:24px;line-height:1}
+.slot .icon{width:32px;height:32px;background-repeat:no-repeat;image-rendering:pixelated}
+.slot .n{font-size:9px;color:rgba(255,255,255,.55);font-family:monospace}
+#selname{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.9);font-size:13px;font-family:'Courier New',monospace;text-shadow:1px 1px 2px #000;display:none;z-index:50;background:rgba(0,0,0,.4);padding:2px 10px;border-radius:4px;white-space:nowrap}
+#hud{position:fixed;top:8px;left:10px;color:rgba(255,255,255,.85);font-size:12px;font-family:'Courier New',monospace;text-shadow:1px 1px 2px #000;display:none;z-index:50;line-height:1.8;pointer-events:none}
+
+#chat-log{position:fixed;bottom:100px;left:10px;width:400px;max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:60}
+#chat-log.active{background:rgba(0,0,0,0.2);pointer-events:all}
+.chat-msg{background:rgba(0,0,0,0.4);padding:2px 8px;color:#fff;font-family:'Courier New',monospace;font-size:14px;border-radius:2px;text-shadow:1px 1px 1px #000;width:fit-content;transition:opacity 1s}
+.chat-msg .name{color:#6fcf3d;font-weight:bold}
+#chat-input-container{position:fixed;bottom:75px;left:10px;width:400px;background:rgba(0,0,0,0.6);padding:4px;border-radius:2px;z-index:65}
+#chat-input{width:100%;background:transparent;border:none;color:#fff;font-family:'Courier New',monospace;font-size:14px;outline:none}
