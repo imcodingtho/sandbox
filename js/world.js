@@ -44,9 +44,8 @@ export function setWorld(entries) {
   world.clear();
   dirtyChunks.clear();
   for (const [key, type] of entries) {
-    world.set(key, type);
     const [x, y, z] = key.split(',').map(Number);
-    dirtyChunks.add(`${Math.floor(x / CHUNK_SIZE)},${Math.floor(y / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`);
+    setBlockDirect(x, y, z, type);
   }
   needsRebuild = true;
 }
@@ -67,10 +66,10 @@ export function genWorld() {
 
   for (let x=-S; x<=S; x++) for (let z=-S; z<=S; z++) {
     const top = hAtRandom(x,z), edge = Math.abs(x)>S-2||Math.abs(z)>S-2;
-    world.set(`${x},${top},${z}`, edge?'sand':'grass');
-    world.set(`${x},${top-1},${z}`, 'dirt');
-    world.set(`${x},${top-2},${z}`, 'dirt');
-    for (let y=top-3; y>=-5; y--) world.set(`${x},${y},${z}`, 'stone');
+    setBlockDirect(x, top, z, edge?'sand':'grass');
+    setBlockDirect(x, top-1, z, 'dirt');
+    setBlockDirect(x, top-2, z, 'dirt');
+    for (let y=top-3; y>=-5; y--) setBlockDirect(x, y, z, 'stone');
   }
   // Trees
   const treeCount = 10 + Math.floor(Math.random() * 10);
@@ -79,15 +78,20 @@ export function genWorld() {
     const tz = Math.floor((Math.random() - 0.5) * (S * 2 - 6));
     const ty = hAtRandom(tx, tz) + 1;
     const h = 4 + Math.floor(Math.random() * 2);
-    for (let j = 0; j < h; j++) world.set(`${tx},${ty + j},${tz}`, 'wood');
+    for (let j = 0; j < h; j++) setBlockDirect(tx, ty + j, tz, 'wood');
     const cap = ty + h;
     for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = 0; dy <= 2; dy++) {
       if (Math.abs(dx) === 2 && Math.abs(dz) === 2 && dy < 2) continue;
       if (dx === 0 && dz === 0 && dy < 2) continue;
       if (!world.has(`${tx + dx},${cap + dy},${tz + dz}`)) {
-        world.set(`${tx + dx},${cap + dy},${tz + dz}`, 'leaves');
+        setBlockDirect(tx + dx, cap + dy, tz + dz, 'leaves');
       }
     }
-    world.set(`${tx},${cap + 3},${tz}`, 'leaves');
+    setBlockDirect(tx, cap + 3, tz, 'leaves');
   }
+}
+
+function setBlockDirect(x, y, z, t) {
+  world.set(`${x},${y},${z}`, t);
+  dirtyChunks.add(`${Math.floor(x / CHUNK_SIZE)},${Math.floor(y / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`);
 }

@@ -74,11 +74,35 @@ function updateNameTag(mesh, name) {
 }
 
 export function initNetwork(onInitCallback) {
+  if (window.location.protocol === 'file:') {
+    console.warn("Network: Running from file:// protocol. WebSocket will likely fail. Please use 'node server.js' and visit http://localhost:8080");
+  }
+
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${protocol}//${window.location.host}`);
+  // Use port 8080 explicitly for the WebSocket server as defined in server.js
+  const host = window.location.hostname || 'localhost';
+  const url = `${protocol}//${host}:8080`;
+  
+  console.log(`Network: Connecting to ${url}...`);
+  try {
+    ws = new WebSocket(url);
+  } catch (e) {
+    console.error("Network: Failed to create WebSocket:", e);
+    return;
+  }
+
+  ws.onerror = (err) => {
+    console.error("Network: WebSocket error. Ensure 'node server.js' is running.");
+  };
 
   ws.onmessage = (event) => {
-    const data = JSON.parse(event.data);
+    let data;
+    try {
+      data = JSON.parse(event.data);
+    } catch (e) {
+      console.error("Network: Failed to parse message:", e);
+      return;
+    }
 
     if (data.type === 'init') {
       myId = data.id;
@@ -94,6 +118,14 @@ export function initNetwork(onInitCallback) {
       
       if (onInitCallback) onInitCallback();
     } 
+    else if (data.type === 'nameConfirm') {
+      localPlayer.name = data.name;
+      localStorage.setItem('voxelcraft_name', data.name);
+    }
+    else if (data.type === 'reset') {
+      setWorld(data.world);
+      addChatMessage('Server', 'The world has been reset for a new day!');
+    }
     else if (data.type === 'join') {
       if (data.player.id !== myId) {
         const mesh = createPlayerMesh(data.player.name || `Player ${data.player.id}`);
@@ -138,6 +170,16 @@ export function initNetwork(onInitCallback) {
   };
 }
 
+export function disconnect() {
+  if (ws) {
+    ws.close();
+    ws = null;
+  }
+  myId = null;
+  otherPlayers.forEach(p => scene.remove(p.mesh));
+  otherPlayers.clear();
+}
+
 export function sendMove(pos, rot) {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({
@@ -168,11 +210,14 @@ export function sendBlockChange(x, y, z, blockType) {
 
 export function sendChatMessage(text) {
   if (ws && ws.readyState === WebSocket.OPEN) {
+    console.log("Network: Sending chat message:", text);
     ws.send(JSON.stringify({
       type: 'chat',
       name: localPlayer.name,
       text: text
     }));
+  } else {
+    console.warn("Network: Cannot send chat, socket not open. State:", ws ? ws.readyState : 'null');
   }
 }
 

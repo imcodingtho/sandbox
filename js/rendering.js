@@ -2,7 +2,7 @@ import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/thr
 import { BLOCKS } from './blocks.js';
 import { world, getBlock, setNeedsRebuild, dirtyChunks, CHUNK_SIZE } from './world.js';
 import { AssetManager } from './assets.js';
-import { settings } from './ui.js';
+import { active, buildHotbar, settings } from './ui.js';
 
 export const canvas = document.getElementById('c');
 
@@ -54,9 +54,9 @@ export function onResize() {
 }
 window.addEventListener('resize', onResize); onResize();
 
-// Standard Minecraft face UVs: BL, BR, TR, TL
+// Standard Minecraft face UVs: TL, BL, BR, TR
 const faceUVs = [
-  [0, 0], [1, 0], [1, 1], [0, 1]
+  [0, 1], [0, 0], [1, 0], [1, 1]
 ];
 
 const FACES = [
@@ -91,21 +91,29 @@ function buildChunkGeo(cx, cy, cz, transparent) {
             if (transparent && nb === type) continue;
           }
           
-          let texName = bt.textures.all || bt.textures[f.type] || bt.textures.side;
+          let texName = bt.textures[f.type] || bt.textures.all || bt.textures.side;
           const uvs = AssetManager.uvMap[texName];
 
-          const isTop = type==='grass' && f.dir[1]===1;
+          const isTop = type==='grass' && f.type==='top';
+          const isSide = type==='grass' && f.type==='side';
           const isLeaves = type==='leaves';
           
-          const useColor = (isTop || isLeaves || !uvs) ? ((isTop || isLeaves) ? (isTop ? bt.topColor : bt.color) : bt.color) : 0xffffff;
-          const c3 = new THREE.Color(useColor || 0xffffff);
+          let useColor = 0xffffff;
+          if (isTop || isLeaves) {
+            useColor = isTop ? bt.topColor : bt.color;
+          } else if (isSide) {
+            // Very subtle green tint to blend with the top
+            useColor = 0xb0d0b0; 
+          }
+          
+          const c3 = new THREE.Color(useColor);
           const r=c3.r*f.br, g=c3.g*f.br, b=c3.b*f.br;
 
           for (let i=0; i<4; i++) {
             const cr = f.corners[i];
             pos.push(x+cr[0],y+cr[1],z+cr[2]);
             col.push(r,g,b);
-            if (uvs && AssetManager.atlas) {
+            if (uvs && uvs.u !== undefined && AssetManager.atlas) {
               uv.push(uvs.u + faceUVs[i][0] * uvs.su, uvs.v + faceUVs[i][1] * uvs.sv);
             } else {
               uv.push(0.5, 0.5);
@@ -124,7 +132,6 @@ function buildChunkGeo(cx, cy, cz, transparent) {
   geo.setAttribute('uv',       new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx); geo.computeVertexNormals(); return geo;
 }
-
 let isRebuilding = false;
 export async function rebuild() {
   if (isRebuilding) return;
@@ -140,6 +147,8 @@ export async function rebuild() {
         }
       }
       await AssetManager.initAtlas(allTex);
+      // Update hotbar after atlas is ready
+      buildHotbar();
     }
 
     const matParams = {

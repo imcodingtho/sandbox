@@ -7,10 +7,15 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
+// Serve static files from the current directory
 app.use(express.static(__dirname));
+
+console.log(`Server: Serving static files from ${__dirname}`);
+console.log(`Server: Initializing WebSocket server...`);
 
 const players = new Map();
 const world = new Map();
+let lastResetDate = new Date().toDateString();
 
 // Helper: Seeded random
 function seededRandom(seed) {
@@ -20,11 +25,15 @@ function seededRandom(seed) {
   };
 }
 
-const seed = Math.floor(Math.random() * 10000);
-const rand = seededRandom(seed);
+let seed = Math.floor(Math.random() * 10000);
+let rand = seededRandom(seed);
 
 // Generate initial world
 function genServerWorld() {
+  world.clear();
+  seed = Math.floor(Math.random() * 10000);
+  rand = seededRandom(seed);
+  
   const S = 16;
   const hAtRandom = (x, z) => {
     return Math.round(
@@ -66,7 +75,26 @@ function genServerWorld() {
     }
     world.set(`${tx},${cap + 3},${tz}`, 'leaves');
   }
+  console.log(`Server: World regenerated (Seed: ${seed})`);
 }
+
+function checkDailyReset() {
+  const now = new Date().toDateString();
+  if (now !== lastResetDate) {
+    console.log(`Server: New day detected (${now}). Resetting world...`);
+    lastResetDate = now;
+    genServerWorld();
+    
+    // Notify all connected clients to reload their world
+    broadcast({
+      type: 'reset',
+      world: Array.from(world.entries())
+    });
+  }
+}
+
+// Check for reset every hour
+setInterval(checkDailyReset, 1000 * 60 * 60);
 
 genServerWorld();
 
@@ -81,9 +109,12 @@ function broadcast(message, sender = null) {
 
 let nextId = 1;
 
-wss.on('connection', ws => {
+wss.on('connection', (ws, req) => {
+  const ip = req.socket.remoteAddress;
+  console.log(`Server: New WebSocket connection from ${ip}`);
   const id = nextId++;
-  players.set(id, { id, pos: { x: 0, y: 10, z: 0 }, rot: { pitch: 0, yaw: 0 } });
+  // Initialize with a placeholder name that won't conflict with real players yet
+  players.set(id, { id, name: `Connecting_${id}`, pos: { x: 0, y: 10, z: 0 }, rot: { pitch: 0, yaw: 0 } });
 
   // Send the current world state and player ID
   ws.send(JSON.stringify({
@@ -96,13 +127,40 @@ wss.on('connection', ws => {
   ws.on('message', message => {
     try {
       const data = JSON.parse(message);
+      
+      const isNameTaken = (name, excludeId) => {
+        const normalized = name.trim().toLowerCase();
+        for (const otherP of players.values()) {
+          if (otherP.id !== excludeId && otherP.name && otherP.name.trim().toLowerCase() === normalized) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      const getUniqueName = (requestedName, excludeId) => {
+        let finalName = requestedName.trim() || `Player_${excludeId}`;
+        let counter = 1;
+        let baseName = finalName;
+        while (isNameTaken(finalName, excludeId)) {
+          finalName = `${baseName}${counter++}`;
+        }
+        return finalName;
+      };
+
       if (data.type === 'join') {
         const p = players.get(id);
         if (p) {
-          p.name = data.name || `Player ${id}`;
+          const finalName = getUniqueName(data.name || `Player_${id}`, id);
+          p.name = finalName;
+          
+          console.log(`Server: Player ${id} joined as "${finalName}"`);
+          
+          ws.send(JSON.stringify({ type: 'nameConfirm', name: finalName }));
           broadcast({ type: 'join', player: p }, ws);
         }
       } else if (data.type === 'move') {
+        // ... (rest of the message handlers)
         const p = players.get(id);
         if (p) {
           p.pos = data.pos;
@@ -123,8 +181,11 @@ wss.on('connection', ws => {
       } else if (data.type === 'nameChange') {
         const p = players.get(id);
         if (p) {
+          const finalName = getUniqueName(data.name, id);
           const oldName = p.name;
-          p.name = data.name;
+          p.name = finalName;
+          
+          ws.send(JSON.stringify({ type: 'nameConfirm', name: finalName }));
           broadcast({ type: 'nameChange', id: id, name: p.name, oldName: oldName });
         }
       }
@@ -134,12 +195,25 @@ wss.on('connection', ws => {
   });
 
   ws.on('close', () => {
+    console.log(`Server: WebSocket connection closed for player ${id}`);
     players.delete(id);
     broadcast({ type: 'leave', id: id });
   });
 });
 
 const PORT = 8080;
-server.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log('---------------------------------------------------------');
+  console.log(`Server: Running at http://localhost:${PORT}`);
+  console.log(`Server: WebSocket server is ready.`);
+  console.log('Server: If multiplayer fails, ensure NO OTHER SERVERS are on 8080.');
+  console.log('---------------------------------------------------------');
+});
+
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') {
+    console.error(`!!! ERROR: Port ${PORT} is already in use by another process !!!`);
+    console.error('Please close any other servers (Live Server, other node processes) and try again.');
+    process.exit(1);
+  }
 });

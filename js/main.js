@@ -1,13 +1,13 @@
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.module.js';
 import { BLOCKS } from './blocks.js';
-import { needsRebuild } from './world.js';
+import { needsRebuild, genWorld } from './world.js';
 import { renderer, scene, camera, hlMesh, rebuild, updateSettings } from './rendering.js';
 import { player, rotation, updatePlayer } from './player.js';
 import { raycast } from './raycast.js';
 import { keys, initInput, handleContinuousInput } from './input.js';
-import { active, buildHotbar, hudEl, settings } from './ui.js';
+import { active, buildHotbar, hudEl, settings, setActive } from './ui.js';
 import { particleSystem } from './particles.js';
-import { initNetwork, sendMove, updateNetworkPlayers } from './network.js';
+import { initNetwork, sendMove, updateNetworkPlayers, sendJoin } from './network.js';
 
 let last = performance.now();
 let fpsCount = 0, fpsTime = 0, lastFps = 0;
@@ -93,21 +93,36 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+export function connectMultiplayer() {
+  initNetwork(async () => {
+    try {
+      await rebuild();
+      console.log('Main: Initial world build complete');
+      
+      // The initNetwork callback fires when the 'init' message is received,
+      // which means the socket is already open and ready.
+      sendJoin(player.name);
+    } catch (e) {
+      console.error('Main: Initial rebuild failed', e);
+    }
+  });
+}
+
 // Init
 async function init() {
   updateSettings();
   buildHotbar();
   initInput();
   
-  initNetwork(async () => {
-    animate();
-    try {
-      await rebuild();
-      console.log('Main: Initial world build complete');
-    } catch (e) {
-      console.error('Main: Initial rebuild failed', e);
-    }
-  });
+  // Show the start page
+  setActive(false, renderer.domElement, hlMesh);
+
+  // Generate a local world first so the screen isn't empty
+  genWorld();
+  await rebuild();
+
+  // Start rendering immediately
+  animate();
 }
 
 init();

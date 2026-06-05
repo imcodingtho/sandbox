@@ -5,7 +5,7 @@ import { rebuild } from './rendering.js';
 import { audioSystem } from './audio.js';
 
 import { player } from './player.js';
-import { sendChatMessage, sendJoin, sendNameChange } from './network.js';
+import { sendChatMessage, sendNameChange } from './network.js';
 
 export let active = false;
 export let slot = 0;
@@ -69,6 +69,7 @@ export function showPage(page, canvas) {
   overlay.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'menu-page';
+  container.onclick = (e) => e.stopPropagation();
 
   if (page === 'start') {
     const title = document.createElement('h1');
@@ -76,11 +77,17 @@ export function showPage(page, canvas) {
     title.style.color = '#6fcf3d';
     title.style.textShadow = '4px 4px 0 #1a3a10';
     title.style.fontSize = '60px';
-    title.style.marginBottom = '20px';
+    title.style.marginBottom = '10px';
     
+    const subtitle = document.createElement('p');
+    subtitle.textContent = 'Welcome to the voxel world!';
+    subtitle.style.color = '#fff';
+    subtitle.style.marginBottom = '30px';
+    subtitle.style.fontFamily = 'monospace';
+
     const nameInput = document.createElement('input');
     nameInput.type = 'text';
-    nameInput.placeholder = 'Choose your name...';
+    nameInput.placeholder = 'Enter your username...';
     nameInput.className = 'mc-input';
     nameInput.maxLength = 16;
     nameInput.style.width = '300px';
@@ -94,41 +101,65 @@ export function showPage(page, canvas) {
       player.name = savedName;
     }
 
-    const playBtn = document.createElement('button');
-    playBtn.className = 'mc-btn';
-    playBtn.style.width = '300px';
-    playBtn.textContent = '▶ CLICK TO PLAY';
+    const btnRow = document.createElement('div');
+    btnRow.className = 'btn-row';
+    btnRow.style.flexDirection = 'column';
+    btnRow.style.width = '320px';
+    btnRow.style.gap = '10px';
+
+    const singleBtn = document.createElement('button');
+    singleBtn.className = 'mc-btn';
+    singleBtn.innerHTML = 'Play Solo <br><span style="font-size: 12px; opacity: 0.8;">Your own private world</span>';
+    singleBtn.style.height = '60px';
     
-    const updatePlayBtnState = () => {
-      if (nameInput.value.trim().length > 0) {
-        playBtn.style.opacity = '1';
-        playBtn.style.cursor = 'pointer';
-        playBtn.disabled = false;
-      } else {
-        playBtn.style.opacity = '0.5';
-        playBtn.style.cursor = 'not-allowed';
-        playBtn.disabled = true;
-      }
+    const multiBtn = document.createElement('button');
+    multiBtn.className = 'mc-btn';
+    multiBtn.innerHTML = 'Multiplayer <br><span style="font-size: 12px; opacity: 0.8; color: #ffeb3b;">Resets every day!</span>';
+    multiBtn.style.height = '60px';
+    
+    const updateBtnsState = () => {
+      const hasName = nameInput.value.trim().length > 0;
+      [singleBtn, multiBtn].forEach(btn => {
+        btn.style.opacity = hasName ? '1' : '0.5';
+        btn.style.cursor = hasName ? 'pointer' : 'not-allowed';
+        btn.disabled = !hasName;
+      });
     };
     
-    nameInput.addEventListener('input', updatePlayBtnState);
-    updatePlayBtnState(); // Initial state check
+    nameInput.addEventListener('input', updateBtnsState);
+    updateBtnsState(); 
     
-    playBtn.onclick = (e) => { 
+    singleBtn.onclick = (e) => { 
       e.stopPropagation(); 
       if (nameInput.value.trim().length > 0) {
         player.name = nameInput.value.trim();
         localStorage.setItem('voxelcraft_name', player.name);
-        sendJoin(player.name);
+        canvas.requestPointerLock(); 
+      }
+    };
+
+    multiBtn.onclick = (e) => { 
+      e.stopPropagation(); 
+      if (nameInput.value.trim().length > 0) {
+        player.name = nameInput.value.trim();
+        localStorage.setItem('voxelcraft_name', player.name);
+        
+        // Trigger network connection
+        import('./main.js').then(m => {
+          m.connectMultiplayer();
+        });
+
         canvas.requestPointerLock(); 
       }
     };
     
     container.appendChild(title);
+    container.appendChild(subtitle);
     container.appendChild(nameInput);
-    container.appendChild(playBtn);
+    btnRow.appendChild(singleBtn);
+    btnRow.appendChild(multiBtn);
+    container.appendChild(btnRow);
     
-    // Auto-focus the input when the start screen loads
     setTimeout(() => nameInput.focus(), 100);
   } else if (page === 'menu') {
     const title = document.createElement('h2');
@@ -148,6 +179,16 @@ export function showPage(page, canvas) {
       rebuild();
       canvas.requestPointerLock();
     };
+
+    const quitBtn = document.createElement('button');
+    quitBtn.className = 'mc-btn';
+    quitBtn.textContent = 'Quit to Title';
+    quitBtn.onclick = (e) => {
+      e.stopPropagation();
+      hasStarted = false;
+      import('./network.js').then(m => m.disconnect());
+      setActive(false, canvas);
+    };
     
     const backBtn = document.createElement('button');
     backBtn.className = 'mc-btn';
@@ -161,6 +202,7 @@ export function showPage(page, canvas) {
     container.appendChild(title);
     container.appendChild(optionsBtn);
     container.appendChild(genBtn);
+    container.appendChild(quitBtn);
     container.appendChild(backBtn);
   } else if (page === 'options') {
     const title = document.createElement('h2');
@@ -436,7 +478,10 @@ export function hideChatInput() {
 chatInput.onkeydown = (e) => {
   if (e.code === 'Enter') {
     const text = chatInput.value.trim();
-    if (text) sendChatMessage(text);
+    if (text) {
+      console.log("UI: Submitting chat message:", text);
+      sendChatMessage(text);
+    }
     hideChatInput();
     document.getElementById('c').requestPointerLock();
   } else if (e.code === 'Escape') {
